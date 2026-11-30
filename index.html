@@ -1026,6 +1026,247 @@
                 ctx.beginPath();
                 ctx.moveTo(bx - 8, by);
                 ctx.lineTo(bx + 8, by);
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+
+                // 可拖曳電壓滑桿圓鈕
+                const isBatActive = state.activeDrag === 'battery' || state.hoverTarget === 'battery';
+                ctx.beginPath();
+                ctx.arc(bx, layout.batKnobY, isBatActive ? 11.5 : 9.5, 0, Math.PI * 2);
+                ctx.fillStyle = isBatActive ? '#f59e0b' : '#ffffff';
+                ctx.fill();
+                ctx.lineWidth = 2.5;
+                ctx.strokeStyle = '#d97706';
+                ctx.stroke();
+
+                // 圓鈕內橫線紋路
+                ctx.beginPath();
+                ctx.moveTo(bx - 4, layout.batKnobY);
+                ctx.lineTo(bx + 4, layout.batKnobY);
+                ctx.strokeStyle = isBatActive ? '#ffffff' : '#d97706';
+                ctx.lineWidth = 1.8;
+                ctx.stroke();
+
+                // 電池下方電壓數值標籤
+                const vText = (state.batteryV > 0.005 ? '+' : '') + state.batteryV.toFixed(2) + ' V';
+                ctx.font = 'bold 12px Inter, "Noto Sans TC", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'top';
+                ctx.fillStyle = '#b45309';
+                ctx.fillText(vText, bx, y + bh + 14);
+
+                ctx.restore();
+            }
+
+            /**
+             * 繪製極板距離 (d) 與面積 (A) 的互動拖曳手把
+             */
+            function drawHandles() {
+                if (!state.showHandles) return;
+
+                const rightEdgeX = layout.capX + layout.plateW / 2 + layout.plateDepthX / 2;
+                const handleX = Math.min(layout.width - 34, rightEdgeX + 24);
+
+                // 錯開上下手把的 Y 座標，避免極板距離最小時重疊
+                layout.handleDistPos = { x: handleX, y: layout.topPlateY - 10 };
+                layout.handleAreaPos = { x: handleX, y: layout.botPlateY + 14 };
+
+                ctx.save();
+
+                // 1. 距離調整手把 (綠色上下雙箭頭)
+                const distActive = state.activeDrag === 'separation' || state.hoverTarget === 'separation';
+                const dPos = layout.handleDistPos;
+
+                // 虛線引導線連至上極板
+                ctx.beginPath();
+                ctx.setLineDash([3, 3]);
+                ctx.moveTo(rightEdgeX, layout.topPlateY);
+                ctx.lineTo(dPos.x - 16, dPos.y);
+                ctx.strokeStyle = 'rgba(5, 150, 105, 0.5)';
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                ctx.beginPath();
+                ctx.arc(dPos.x, dPos.y, distActive ? 17 : 15, 0, Math.PI * 2);
+                ctx.fillStyle = distActive ? '#059669' : '#ecfdf5';
+                ctx.fill();
+                ctx.lineWidth = 2;
+                ctx.strokeStyle = '#059669';
+                ctx.stroke();
+
+                // 上下箭頭圖示
+                ctx.strokeStyle = distActive ? '#ffffff' : '#059669';
+                ctx.lineWidth = 2;
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+                ctx.beginPath();
+                ctx.moveTo(dPos.x, dPos.y - 7);
+                ctx.lineTo(dPos.x, dPos.y + 7);
+                ctx.moveTo(dPos.x - 4, dPos.y - 3);
+                ctx.lineTo(dPos.x, dPos.y - 7);
+                ctx.lineTo(dPos.x + 4, dPos.y - 3);
+                ctx.moveTo(dPos.x - 4, dPos.y + 3);
+                ctx.lineTo(dPos.x, dPos.y + 7);
+                ctx.lineTo(dPos.x + 4, dPos.y + 3);
+                ctx.stroke();
+
+                ctx.font = 'bold 11px "Noto Sans TC", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'bottom';
+                ctx.fillStyle = '#047857';
+                ctx.fillText('距離 d', dPos.x, dPos.y - 19);
+
+                // 2. 面積調整手把 (靛色左右雙箭頭)
+                const areaActive = state.activeDrag === 'area' || state.hoverTarget === 'area';
+                const aPos = layout.handleAreaPos;
+
+                // 虛線引導線連至下極板
+                ctx.beginPath();
+                ctx.setLineDash([3, 3]);
+                ctx.moveTo(rightEdgeX, layout.botPlateY);
+                ctx.lineTo(aPos.x - 16, aPos.y);
+                ctx.strokeStyle = 'rgba(79, 70, 229, 0.5)';
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                ctx.beginPath();
+                ctx.arc(aPos.x, aPos.y, areaActive ? 17 : 15, 0, Math.PI * 2);
+                ctx.fillStyle = areaActive ? '#4f46e5' : '#eef2ff';
+                ctx.fill();
+                ctx.lineWidth = 2;
+                ctx.strokeStyle = '#4f46e5';
+                ctx.stroke();
+
+                // 左右箭頭圖示
+                ctx.strokeStyle = areaActive ? '#ffffff' : '#4f46e5';
+                ctx.beginPath();
+                ctx.moveTo(aPos.x - 7, aPos.y);
+                ctx.lineTo(aPos.x + 7, aPos.y);
+                ctx.moveTo(aPos.x - 3, aPos.y - 4);
+                ctx.lineTo(aPos.x - 7, aPos.y);
+                ctx.lineTo(aPos.x - 3, aPos.y + 4);
+                ctx.moveTo(aPos.x + 3, aPos.y - 4);
+                ctx.lineTo(aPos.x + 7, aPos.y);
+                ctx.lineTo(aPos.x + 3, aPos.y + 4);
+                ctx.stroke();
+
+                ctx.font = 'bold 11px "Noto Sans TC", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'top';
+                ctx.fillStyle = '#4338ca';
+                ctx.fillText('面積 A', aPos.x, aPos.y + 19);
+
+                ctx.restore();
+            }
+
+            /**
+             * 主動畫渲染迴圈
+             */
+            function render() {
+                ctx.clearRect(0, 0, layout.width, layout.height);
+                computeLayout();
+
+                // 依圖層由後往前繪製
+                drawWiresAndSwitch();
+                drawBattery();
+
+                const qMagPc = Math.abs(state.charge * 1e12);
+                const topSign = state.charge >= 0 ? 1 : -1;
+                const botSign = -topSign;
+
+                // 下極板與其電荷
+                drawPlate(
+                    layout.capX,
+                    layout.botPlateY,
+                    layout.plateW,
+                    layout.plateDepthX,
+                    layout.plateDepthY,
+                    7,
+                    false
+                );
+                drawPlateCharges(
+                    layout.capX,
+                    layout.botPlateY,
+                    layout.plateW,
+                    layout.plateDepthX,
+                    layout.plateDepthY,
+                    botSign,
+                    qMagPc
+                );
+
+                // 板間電力線
+                drawElectricFieldLines();
+
+                // 上極板與其電荷
+                drawPlate(
+                    layout.capX,
+                    layout.topPlateY,
+                    layout.plateW,
+                    layout.plateDepthX,
+                    layout.plateDepthY,
+                    7,
+                    true
+                );
+                drawPlateCharges(
+                    layout.capX,
+                    layout.topPlateY,
+                    layout.plateW,
+                    layout.plateDepthX,
+                    layout.plateDepthY,
+                    topSign,
+                    qMagPc
+                );
+
+                // 互動拖曳手把
+                drawHandles();
+
+                requestAnimationFrame(render);
+            }
+
+            /**
+             * 將指標/觸控事件座標轉換為 Canvas 內部座標
+             */
+            function getPointerPos(e) {
+                const rect = canvas.getBoundingClientRect();
+                return {
+                    x: e.clientX - rect.left,
+                    y: e.clientY - rect.top
+                };
+            }
+
+            /**
+             * 判定游標或手指點到哪個互動元件
+             */
+            function hitTest(x, y) {
+                // 閘刀開關
+                if (Math.hypot(x - layout.switchX, y - (layout.switchY - 6)) <= 34) {
+                    return 'switch';
+                }
+
+                // 電池滑桿區域
+                if (
+                    Math.abs(x - layout.batX) <= layout.batW / 2 + 16 &&
+                    Math.abs(y - layout.batY) <= layout.batH / 2 + 14
+                ) {
+                    return 'battery';
+                }
+
+                // 極板距離與面積手把
+                if (state.showHandles) {
+                    if (Math.hypot(x - layout.handleDistPos.x, y - layout.handleDistPos.y) <= 26) {
+                        return 'separation';
+                    }
+                    if (Math.hypot(x - layout.handleAreaPos.x, y - layout.handleAreaPos.y) <= 26) {
+                        return 'area';
+                    }
+                }
+
+                return null;
+            }
+
             // 綁定 Canvas Pointer 事件 (同時完整相容滑鼠、手機單指拖曳、上下捲動與雙指縮放)
             const activePointers = new Set();
 
