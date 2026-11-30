@@ -2,7 +2,7 @@
 <html lang="zh-TW">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>平行板電容器互動模擬實驗室</title>
     <!-- 載入 Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -55,9 +55,9 @@
             background: #4f46e5;
             box-shadow: 0 2px 6px rgba(79, 70, 229, 0.4);
         }
-        /* 防止在 Canvas 上拖曳時觸發手機頁面捲動 */
+        /* 防止單指拖曳元件時觸發捲動，同時保留手機雙指縮放 (pinch-zoom) 功能 */
         #simCanvas {
-            touch-action: none;
+            touch-action: pinch-zoom;
             user-select: none;
             -webkit-user-select: none;
         }
@@ -1201,171 +1201,44 @@
                 if (Math.hypot(x - layout.switchX, y - (layout.switchY - 8)) < 34) {
                     return 'switch';
                 }
-                // 2. 檢查電池本體/滑桿區域
-                if (Math.abs(x - layout.batX) < layout.batW * 0.85 && Math.abs(y - layout.batY) < layout.batH * 0.65) {
+
+                // 2. 檢查電池滑桿與本體拖曳區域
+                if (
+                    Math.abs(x - layout.batX) < layout.batW / 2 + 20 &&
+                    Math.abs(y - layout.batY) < layout.batH / 2 + 20
+                ) {
                     return 'battery';
                 }
-                // 3. 檢查面積手把 (先測較靠近上極板角的手把)
-                if (state.showHandles && Math.hypot(x - layout.handleAreaPos.x, y - layout.handleAreaPos.y) < 26) {
-                    return 'area';
+
+                // 3. 檢查極板距離 (d) 與面積 (A) 拖曳手把
+                if (state.showHandles) {
+                    if (Math.hypot(x - layout.handleDistPos.x, y - layout.handleDistPos.y) < 28) {
+                        return 'separation';
+                    }
+                    if (Math.hypot(x - layout.handleAreaPos.x, y - layout.handleAreaPos.y) < 28) {
+                        return 'area';
+                    }
                 }
-                // 4. 檢查距離手把
-                if (state.showHandles && Math.hypot(x - layout.handleDistPos.x, y - layout.handleDistPos.y) < 28) {
-                    return 'separation';
-                }
+
                 return null;
             }
 
-            // 綁定 Canvas Pointer 事件 (同時完整相容滑鼠與手機觸控)
-            canvas.addEventListener('pointerdown', (e) => {
-                const pos = getPointerPos(e);
-                const hit = hitTest(pos.x, pos.y);
-                if (!hit) return;
-
-                e.preventDefault();
-                if (hit === 'switch') {
-                    state.isConnected = !state.isConnected;
-                    updatePhysics(true);
-                    return;
-                }
-
-                canvas.setPointerCapture(e.pointerId);
-                state.activeDrag = hit;
-                state.dragStartX = pos.x;
-                state.dragStartY = pos.y;
-
-                if (hit === 'battery') {
-                    updateBatteryFromY(pos.y);
-                } else if (hit === 'separation') {
-                    state.dragInitVal = state.separationMm;
-                } else if (hit === 'area') {
-                    state.dragInitVal = state.areaMm2;
-                }
-            });
-
-            canvas.addEventListener('pointermove', (e) => {
-                const pos = getPointerPos(e);
-
-                if (!state.activeDrag) {
-                    const hit = hitTest(pos.x, pos.y);
-                    state.hoverTarget = hit;
-                    canvas.style.cursor = hit ? (hit === 'switch' ? 'pointer' : 'grab') : 'default';
-                    return;
-                }
-
-                e.preventDefault();
-                canvas.style.cursor = 'grabbing';
-
-                if (state.activeDrag === 'battery') {
-                    updateBatteryFromY(pos.y);
-                } else if (state.activeDrag === 'separation') {
-                    // 往上拖曳距離變大，往下拖曳距離變小
-                    const dy = state.dragStartY - pos.y;
-                    const newD = Math.max(2.0, Math.min(10.0, state.dragInitVal + dy * 0.08));
-                    state.separationMm = Math.round(newD * 10) / 10;
-                    updatePhysics(true);
-                } else if (state.activeDrag === 'area') {
-                    // 往右或往上拖曳面積變大
-                    const delta = (pos.x - state.dragStartX) * 2.2 - (pos.y - state.dragStartY) * 1.2;
-                    const newA = Math.max(100, Math.min(400, state.dragInitVal + delta));
-                    state.areaMm2 = Math.round(newA / 10) * 10;
-                    updatePhysics(true);
-                }
-            });
-
-            function endDrag(e) {
-                if (state.activeDrag) {
-                    state.activeDrag = null;
-                    canvas.style.cursor = 'default';
-                    if (e && canvas.hasPointerCapture(e.pointerId)) {
-                        canvas.releasePointerCapture(e.pointerId);
-                    }
-                }
-            }
-            canvas.addEventListener('pointerup', endDrag);
-            canvas.addEventListener('pointercancel', endDrag);
-
-            function updateBatteryFromY(y) {
-                const trackHalf = layout.batH * 0.34;
-                const norm = (layout.batY - y) / trackHalf;
-                const clamped = Math.max(-1, Math.min(1, norm));
-                // 對齊 0.05V 刻度
-                state.batteryV = Math.round((clamped * 1.5) * 20) / 20;
-                updatePhysics(true);
-            }
-
-            // 綁定 UI 控制項事件
-            ui.sliderV.addEventListener('input', (e) => {
-                state.batteryV = parseFloat(e.target.value);
-                updatePhysics(true);
-            });
-
-            ui.btnZeroV.addEventListener('click', () => {
-                state.batteryV = 0;
-                updatePhysics(true);
-            });
-
-            ui.sliderD.addEventListener('input', (e) => {
-                state.separationMm = parseFloat(e.target.value);
-                updatePhysics(true);
-            });
-
-            ui.sliderA.addEventListener('input', (e) => {
-                state.areaMm2 = parseFloat(e.target.value);
-                updatePhysics(true);
-            });
-
-            ui.btnConnect.addEventListener('click', () => {
-                if (!state.isConnected) {
-                    state.isConnected = true;
-                    updatePhysics(true);
-                }
-            });
-
-            ui.btnDisconnect.addEventListener('click', () => {
-                if (state.isConnected) {
-                    state.isConnected = false;
-                    updatePhysics(false);
-                }
-            });
-
-            ui.chkCharges.addEventListener('change', (e) => { state.showCharges = e.target.checked; });
-            ui.chkField.addEventListener('change', (e) => { state.showField = e.target.checked; });
-            ui.chkCurrent.addEventListener('change', (e) => { state.showCurrent = e.target.checked; });
-            ui.chkHandles.addEventListener('change', (e) => { state.showHandles = e.target.checked; });
-
-            ui.btnReset.addEventListener('click', () => {
-                state.batteryV = 1.0;
-                state.separationMm = 6.0;
-                state.areaMm2 = 200;
-                state.isConnected = true;
-                state.currentPulses = [];
-                updatePhysics(false);
-            });
-
-            // 物理原理彈窗開關
-            function openModal() {
-                ui.infoModal.classList.remove('hidden');
-                ui.infoModal.classList.add('flex');
-            }
-            function closeModal() {
-                ui.infoModal.classList.add('hidden');
-                ui.infoModal.classList.remove('flex');
-            }
-            ui.btnInfo.addEventListener('click', openModal);
-            ui.btnCloseModal.addEventListener('click', closeModal);
-            ui.btnConfirmModal.addEventListener('click', closeModal);
-            ui.infoModal.addEventListener('click', (e) => {
-                if (e.target === ui.infoModal) closeModal();
-            });
-
+            // 綁定 Canvas Pointer 事件 (同時完整相容滑鼠、手機單指拖曳與雙指縮放)
+            const activePointers = new Set();
+// ... existing code ... -->
             // 初始化啟動
-            window.addEventListener('resize', resizeCanvas);
-            window.onload = function () {
+            function startSimulation() {
                 resizeCanvas();
                 updatePhysics(false);
                 requestAnimationFrame(render);
-            };
+            }
+
+            window.addEventListener('resize', resizeCanvas);
+            if (document.readyState === 'complete') {
+                startSimulation();
+            } else {
+                window.addEventListener('load', startSimulation);
+            }
         })();
     </script>
 </body>
